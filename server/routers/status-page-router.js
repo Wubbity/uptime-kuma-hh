@@ -7,6 +7,7 @@ const { R } = require("redbean-node");
 const { badgeConstants } = require("../../src/util");
 const { makeBadge } = require("badge-maker");
 const { UptimeCalculator } = require("../uptime-calculator");
+const Monitor = require("../model/monitor");
 
 let router = express.Router();
 
@@ -67,6 +68,8 @@ router.get("/api/status-page/heartbeat/:slug", cache("1 minutes"), async (reques
     try {
         let heartbeatList = {};
         let uptimeList = {};
+        // HomiesHouse fork: public monitors currently covered by a development entry
+        let developmentList = {};
 
         let slug = request.params.slug;
         slug = slug.toLowerCase();
@@ -98,11 +101,16 @@ router.get("/api/status-page/heartbeat/:slug", cache("1 minutes"), async (reques
 
             const uptimeCalculator = await UptimeCalculator.getUptimeCalculator(monitorID);
             uptimeList[`${monitorID}_24`] = uptimeCalculator.get24Hour().uptime;
+
+            if ((await Monitor.getMaintenanceKind(monitorID)) === "development") {
+                developmentList[monitorID] = true;
+            }
         }
 
         response.json({
             heartbeatList,
             uptimeList,
+            developmentList,
         });
     } catch (error) {
         sendHttpError(response, error.message);
@@ -195,6 +203,7 @@ router.get("/api/status-page/:slug/badge", cache("5 minutes"), async (request, r
         let hasUp = false;
         let hasDown = false;
         let hasMaintenance = false;
+        let hasDevelopment = false;
 
         for (let monitorID of monitorIDList) {
             // retrieve the latest heartbeat
@@ -214,7 +223,13 @@ router.get("/api/status-page/:slug/badge", cache("5 minutes"), async (request, r
             }
             // handle status of beat
             if (beat[0].status === 3) {
-                hasMaintenance = true;
+                // HomiesHouse fork: development monitors are not public yet, so they
+                // don't change the overall badge unless nothing else is on the page
+                if ((await Monitor.getMaintenanceKind(monitorID)) === "development") {
+                    hasDevelopment = true;
+                } else {
+                    hasMaintenance = true;
+                }
             } else if (beat[0].status === 2) {
                 // ignored
             } else if (beat[0].status === 1) {
@@ -226,7 +241,11 @@ router.get("/api/status-page/:slug/badge", cache("5 minutes"), async (request, r
 
         const badgeValues = { style };
 
-        if (!hasUp && !hasDown && !hasMaintenance) {
+        if (!hasUp && !hasDown && !hasMaintenance && hasDevelopment) {
+            badgeValues.label = label ? label : "";
+            badgeValues.color = badgeConstants.defaultDevelopmentColor;
+            badgeValues.message = "Development";
+        } else if (!hasUp && !hasDown && !hasMaintenance) {
             // return a "N/A" badge in naColor (grey), if monitor is not public / not available / non exsitant
 
             badgeValues.message = "N/A";

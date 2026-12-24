@@ -168,6 +168,7 @@ class Monitor extends BeanModel {
             notificationIDList: preloadData.notifications.get(this.id) || {},
             tags: preloadData.tags.get(this.id) || [],
             maintenance: preloadData.maintenanceStatus.get(this.id),
+            maintenanceKind: preloadData.maintenanceKind?.get(this.id) ?? null,
             mqttTopic: this.mqttTopic,
             mqttSuccessMessage: this.mqttSuccessMessage,
             mqttCheckType: this.mqttCheckType,
@@ -473,8 +474,10 @@ class Monitor extends BeanModel {
             }
 
             try {
-                if (await Monitor.isUnderMaintenance(this.id)) {
-                    bean.msg = "Monitor under maintenance";
+                const maintenanceKind = await Monitor.getMaintenanceKind(this.id);
+                if (maintenanceKind !== null) {
+                    bean.msg =
+                        maintenanceKind === "development" ? "Monitor under development" : "Monitor under maintenance";
                     bean.status = MAINTENANCE;
                 } else if (this.type === "http" || this.type === "keyword" || this.type === "json-query") {
                     // Do not do any queries/high loading things before the "bean.ping"
@@ -1600,6 +1603,18 @@ class Monitor extends BeanModel {
      * @returns {Promise<boolean>} Is the monitor under maintenance
      */
     static async isUnderMaintenance(monitorID) {
+        return (await Monitor.getMaintenanceKind(monitorID)) !== null;
+    }
+
+    /**
+     * HomiesHouse fork: which kind of active maintenance covers this monitor.
+     * A development entry wins over real maintenance, because it is a standing
+     * label for a monitor that is not public yet. Parents are checked like
+     * isUnderMaintenance always did.
+     * @param {number} monitorID ID of monitor to check
+     * @returns {Promise<"maintenance"|"development"|null>} Kind, or null if not under maintenance
+     */
+    static async getMaintenanceKind(monitorID) {
         const maintenanceIDList = await R.getCol(
             `
             SELECT maintenance_id FROM monitor_maintenance
@@ -1608,19 +1623,28 @@ class Monitor extends BeanModel {
             [monitorID]
         );
 
+        let kind = null;
+
         for (const maintenanceID of maintenanceIDList) {
             const maintenance = await UptimeKumaServer.getInstance().getMaintenance(maintenanceID);
             if (maintenance && (await maintenance.isUnderMaintenance())) {
-                return true;
+                if (maintenance.getKind() === "development") {
+                    return "development";
+                }
+                kind = "maintenance";
             }
         }
 
         const parent = await Monitor.getParent(monitorID);
         if (parent != null) {
-            return await Monitor.isUnderMaintenance(parent.id);
+            const parentKind = await Monitor.getMaintenanceKind(parent.id);
+            if (parentKind === "development") {
+                return "development";
+            }
+            kind = kind ?? parentKind;
         }
 
-        return false;
+        return kind;
     }
 
     /**
@@ -1827,6 +1851,7 @@ class Monitor extends BeanModel {
         const notificationsMap = new Map();
         const tagsMap = new Map();
         const maintenanceStatusMap = new Map();
+        const maintenanceKindMap = new Map();
         const childrenIDsMap = new Map();
         const activeStatusMap = new Map();
         const forceInactiveMap = new Map();
@@ -1836,8 +1861,8 @@ class Monitor extends BeanModel {
             const monitorIDs = monitorData.map((monitor) => monitor.id);
             const notifications = await Monitor.getMonitorNotification(monitorIDs);
             const tags = await Monitor.getMonitorTag(monitorIDs);
-            const maintenanceStatuses = await Promise.all(
-                monitorData.map((monitor) => Monitor.isUnderMaintenance(monitor.id))
+            const maintenanceKinds = await Promise.all(
+                monitorData.map((monitor) => Monitor.getMaintenanceKind(monitor.id))
             );
             const childrenIDs = await Promise.all(monitorData.map((monitor) => Monitor.getAllChildrenIDs(monitor.id)));
             const activeStatuses = await Promise.all(
@@ -1869,7 +1894,8 @@ class Monitor extends BeanModel {
             });
 
             monitorData.forEach((monitor, index) => {
-                maintenanceStatusMap.set(monitor.id, maintenanceStatuses[index]);
+                maintenanceStatusMap.set(monitor.id, maintenanceKinds[index] !== null);
+                maintenanceKindMap.set(monitor.id, maintenanceKinds[index]);
             });
 
             monitorData.forEach((monitor, index) => {
@@ -1893,6 +1919,7 @@ class Monitor extends BeanModel {
             notifications: notificationsMap,
             tags: tagsMap,
             maintenanceStatus: maintenanceStatusMap,
+            maintenanceKind: maintenanceKindMap,
             childrenIDs: childrenIDsMap,
             activeStatus: activeStatusMap,
             forceInactive: forceInactiveMap,

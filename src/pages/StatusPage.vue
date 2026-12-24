@@ -404,6 +404,11 @@
                         {{ $t("maintenanceStatus-under-maintenance") }}
                     </div>
 
+                    <div v-else-if="isDevelopmentOnly">
+                        <font-awesome-icon icon="wrench" class="status-development" />
+                        {{ $t("underDevelopment") }}
+                    </div>
+
                     <div v-else>
                         <font-awesome-icon icon="question-circle" style="color: #efefef" />
                     </div>
@@ -794,9 +799,17 @@ export default {
 
             let status = STATUS_PAGE_ALL_UP;
             let hasUp = false;
+            let hasOther = false;
 
             for (let id in this.$root.publicLastHeartbeatList) {
                 let beat = this.$root.publicLastHeartbeatList[id];
+
+                // HomiesHouse fork: monitors under development are not public yet,
+                // so they don't change the overall status
+                if (beat.status === MAINTENANCE && this.$root.isDevelopment(id)) {
+                    continue;
+                }
+                hasOther = true;
 
                 if (beat.status === MAINTENANCE) {
                     return STATUS_PAGE_MAINTENANCE;
@@ -807,11 +820,19 @@ export default {
                 }
             }
 
+            if (!hasOther) {
+                return "development";
+            }
+
             if (!hasUp) {
                 status = STATUS_PAGE_ALL_DOWN;
             }
 
             return status;
+        },
+
+        isDevelopmentOnly() {
+            return this.overallStatus === "development";
         },
 
         allUp() {
@@ -1059,10 +1080,12 @@ export default {
             // If editMode, it will use the data from websocket.
             if (!this.editMode) {
                 axios.get("/api/status-page/heartbeat/" + this.slug).then((res) => {
-                    const { heartbeatList, uptimeList } = res.data;
+                    const { heartbeatList, uptimeList, developmentList } = res.data;
 
                     this.$root.heartbeatList = heartbeatList;
                     this.$root.uptimeList = uptimeList;
+                    // HomiesHouse fork: which public monitors are under development
+                    this.$root.developmentList = developmentList || {};
 
                     const heartbeatIds = Object.keys(heartbeatList);
                     const downMonitors = heartbeatIds.reduce((downMonitorsAmount, currentId) => {
@@ -1683,6 +1706,11 @@ footer {
 
 .status-maintenance {
     color: $maintenance;
+    margin-right: 5px;
+}
+
+.status-development {
+    color: $development;
     margin-right: 5px;
 }
 

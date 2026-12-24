@@ -531,6 +531,9 @@ class Database {
                 throw e;
             }
         }
+
+        // HomiesHouse fork: columns the fork adds (see server/hh-schema.js)
+        await require("./hh-schema").ensureHHSchema();
     }
 
     /**

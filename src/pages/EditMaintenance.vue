@@ -6,6 +6,25 @@
                 <div class="shadow-box shadow-box-with-fixed-bottom-bar">
                     <div class="row">
                         <div class="col-xl-10">
+                            <!-- HomiesHouse fork: Kind (real maintenance, or Development = not public yet) -->
+                            <div class="mb-3">
+                                <label for="kind" class="form-label">{{ $t("maintenanceKind") }}</label>
+                                <select
+                                    id="kind"
+                                    v-model="maintenance.kind"
+                                    class="form-select"
+                                    data-testid="maintenance-kind"
+                                    @change="onKindChange"
+                                >
+                                    <option value="maintenance">{{ $t("maintenanceKindMaintenance") }}</option>
+                                    <option value="development">{{ $t("maintenanceKindDevelopment") }}</option>
+                                </select>
+                                <div v-if="maintenance.kind === 'development'" class="form-text">
+                                    <span class="badge bg-development me-1">{{ $t("statusDevelopment") }}</span>
+                                    {{ $t("maintenanceKindDevelopmentHelp") }}
+                                </div>
+                            </div>
+
                             <!-- Title -->
                             <div class="mb-3">
                                 <label for="name" class="form-label">{{ $t("Title") }}</label>
@@ -671,6 +690,17 @@ export default {
     },
     methods: {
         /**
+         * HomiesHouse fork: a Development entry defaults to the manual strategy,
+         * so it stays on until it is paused or deleted.
+         * @returns {void}
+         */
+        onKindChange() {
+            if (this.maintenance.kind === "development") {
+                this.maintenance.strategy = "manual";
+            }
+        },
+
+        /**
          * Initialise page
          * @returns {void}
          */
@@ -692,10 +722,14 @@ export default {
                     return `${year}-${month}-${day}T${hours}:${minutes}`;
                 };
 
+                // HomiesHouse fork: /add-maintenance?kind=development starts a Development entry
+                const isDevelopment = this.$route.query.kind === "development";
+
                 this.maintenance = {
                     title: "",
                     description: "",
-                    strategy: "single",
+                    kind: isDevelopment ? "development" : "maintenance",
+                    strategy: isDevelopment ? "manual" : "single",
                     active: 1,
                     cron: "30 3 * * *",
                     durationMinutes: 60,
@@ -719,6 +753,7 @@ export default {
                 this.$root.getSocket().emit("getMaintenance", this.$route.params.id, (res) => {
                     if (res.ok) {
                         this.maintenance = res.maintenance;
+                        this.maintenance.kind = this.maintenance.kind || "maintenance";
 
                         if (this.isClone) {
                             this.maintenance.id = undefined; // Remove id when cloning as we want a new id

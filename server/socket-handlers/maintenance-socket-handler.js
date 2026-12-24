@@ -27,6 +27,8 @@ module.exports.maintenanceSocketHandler = (socket) => {
             await bean.run(true);
 
             await server.sendMaintenanceList(socket);
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
 
             callback({
                 ok: true,
@@ -56,7 +58,11 @@ module.exports.maintenanceSocketHandler = (socket) => {
             await Maintenance.jsonToBean(bean, maintenance);
             await R.store(bean);
             await bean.run(true);
+            // HomiesHouse fork: badges and status pages are cached, show a kind change right away
+            apicache.clear();
             await server.sendMaintenanceList(socket);
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
 
             callback({
                 ok: true,
@@ -91,6 +97,8 @@ module.exports.maintenanceSocketHandler = (socket) => {
             }
 
             apicache.clear();
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
 
             callback({
                 ok: true,
@@ -243,6 +251,8 @@ module.exports.maintenanceSocketHandler = (socket) => {
             });
 
             await server.sendMaintenanceList(socket);
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
         } catch (e) {
             callback({
                 ok: false,
@@ -276,6 +286,8 @@ module.exports.maintenanceSocketHandler = (socket) => {
             });
 
             await server.sendMaintenanceList(socket);
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
         } catch (e) {
             callback({
                 ok: false,
@@ -309,6 +321,8 @@ module.exports.maintenanceSocketHandler = (socket) => {
             });
 
             await server.sendMaintenanceList(socket);
+            // HomiesHouse fork: the monitor list carries maintenanceKind, so refresh it too
+            await server.sendMonitorList(socket);
         } catch (e) {
             callback({
                 ok: false,

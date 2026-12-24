@@ -10,6 +10,11 @@ export default {
             type: Number,
             default: 0,
         },
+        /** HomiesHouse fork: show a maintenance status as "Development" (purple) */
+        development: {
+            type: Boolean,
+            default: false,
+        },
     },
 
     computed: {
@@ -24,6 +29,10 @@ export default {
 
             if (this.status === 2) {
                 return "warning";
+            }
+
+            if (this.status === 3 && this.development) {
+                return "development";
             }
 
             if (this.status === 3) {
@@ -44,6 +53,10 @@ export default {
 
             if (this.status === 2) {
                 return this.$t("Pending");
+            }
+
+            if (this.status === 3 && this.development) {
+                return this.$t("statusDevelopment");
             }
 
             if (this.status === 3) {

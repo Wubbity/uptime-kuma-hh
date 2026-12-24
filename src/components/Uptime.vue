@@ -1,5 +1,5 @@
 <template>
-    <span :class="className" :title="title">{{ uptime }}</span>
+    <span :class="className" :title="title">{{ developmentPill ? $t("statusDevelopmentShort") : uptime }}</span>
 </template>
 
 <script>
@@ -27,7 +27,7 @@ export default {
     computed: {
         uptime() {
             if (this.type === "maintenance") {
-                return this.$t("statusMaintenance");
+                return this.$t(this.isDevelopment ? "statusDevelopment" : "statusMaintenance");
             }
 
             let key = this.monitor.id + "_" + this.type;
@@ -46,6 +46,10 @@ export default {
         },
 
         color() {
+            if (this.lastHeartBeat.status === MAINTENANCE && this.isDevelopment) {
+                return "development";
+            }
+
             if (this.lastHeartBeat.status === MAINTENANCE) {
                 return "maintenance";
             }
@@ -63,6 +67,11 @@ export default {
             }
 
             return "secondary";
+        },
+
+        /** HomiesHouse fork: is this monitor under a development entry? */
+        isDevelopment() {
+            return !!this.monitor && this.$root.isDevelopment(this.monitor.id);
         },
 
         lastHeartBeat() {
@@ -83,7 +92,15 @@ export default {
             return "";
         },
 
+        /** HomiesHouse fork: a pill for a monitor under development reads "Dev" (uptime goes in the tooltip) */
+        developmentPill() {
+            return this.pill && this.color === "development";
+        },
+
         title() {
+            if (this.developmentPill) {
+                return `${this.$t("statusDevelopment")} (${this.uptime})`;
+            }
             if (this.type === "1y") {
                 return this.$t("years", 1);
             }

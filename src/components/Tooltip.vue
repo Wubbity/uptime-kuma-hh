@@ -54,6 +54,11 @@ export default {
             default: "below",
             validator: (value) => ["above", "below"].includes(value),
         },
+        /** HomiesHouse fork: the beat's monitor is under development (shown purple) */
+        development: {
+            type: Boolean,
+            default: false,
+        },
     },
     computed: {
         tooltipStyle() {
@@ -76,7 +81,7 @@ export default {
                 case PENDING:
                     return this.$t("Pending");
                 case MAINTENANCE:
-                    return this.$t("Maintenance");
+                    return this.$t(this.development ? "statusDevelopment" : "Maintenance");
                 default:
                     return this.$t("Unknown");
             }
@@ -95,7 +100,7 @@ export default {
                 case PENDING:
                     return "status-pending";
                 case MAINTENANCE:
-                    return "status-maintenance";
+                    return this.development ? "status-development" : "status-maintenance";
                 default:
                     return "status-unknown";
             }
@@ -163,6 +168,10 @@ export default {
 
             &.status-maintenance {
                 color: $maintenance;
+            }
+
+            &.status-development {
+                color: $development;
             }
 
             &.status-empty {

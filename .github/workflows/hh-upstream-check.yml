@@ -1,0 +1,161 @@
+# HomiesHouse fork: weekly check against the latest upstream Uptime Kuma 2.x release.
+#
+# If main already contains the newest upstream 2.x tag, nothing happens.
+# If not:
+#   - with the UPSTREAM_SYNC_TOKEN secret set and a clean merge, it pushes a branch
+#     upstream-sync/<tag> with the merge and opens a pull request into main;
+#   - otherwise (conflicts, or no token) it opens an issue with the steps to merge by hand.
+# It never opens a second PR or issue for the same tag.
+#
+# Why a token: GitHub's built-in token cannot push commits that touch .github/workflows,
+# and upstream releases often do. UPSTREAM_SYNC_TOKEN is a fine-grained personal access
+# token for this repo only, with Contents, Pull requests and Workflows set to read and write.
+# A PR opened with it also runs the normal test workflows, which the built-in token's PRs don't.
+name: HH upstream check
+
+on:
+  schedule:
+    - cron: "0 15 * * 1" # Mondays 15:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: hh-upstream-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      # Secrets can't be read in step conditions directly; this says whether the token is set
+      HAS_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the latest upstream 2.x release
+        id: upstream
+        run: |
+          git remote add upstream https://github.com/louislam/uptime-kuma.git
+          git fetch --quiet --no-tags upstream "+refs/tags/2.*:refs/tags/upstream/2.*"
+          # Final releases only (2.x.y), no betas
+          latest=$(git tag --list 'upstream/2.*' | sed 's#^upstream/##' | grep -E '^2\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ -z "$latest" ]; then echo "No upstream 2.x tag found" >&2; exit 1; fi
+          ours=$(node -p "require('./package.json').version")
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "ours=$ours" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "refs/tags/upstream/$latest" HEAD; then
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+            echo "Up to date: main contains upstream $latest (package.json says $ours)."
+          else
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            echo "Behind: upstream $latest is not merged into main (package.json says $ours)."
+          fi
+
+      - name: Skip if a PR or issue already exists for this release
+        id: existing
+        if: steps.upstream.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.upstream.outputs.latest }}
+        run: |
+          title="Merge upstream Uptime Kuma $LATEST"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          prs=$(gh pr list --state open --search "\"$title\" in:title" --json number --jq 'length')
+          issues=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$prs" != "0" ] || [ "$issues" != "0" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "An open PR or issue for $LATEST already exists."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Try the merge
+        id: merge
+        if: steps.upstream.outputs.behind == 'true' && steps.existing.outputs.exists == 'false'
+        env:
+          LATEST: ${{ steps.upstream.outputs.latest }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "upstream-sync/$LATEST"
+          if git merge --no-edit -m "Merge upstream Uptime Kuma $LATEST" "refs/tags/upstream/$LATEST"; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "conflicts<<EOF"
+              git diff --name-only --diff-filter=U
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            git merge --abort
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a pull request
+        if: steps.merge.outputs.clean == 'true' && env.HAS_SYNC_TOKEN == 'true'
+        env:
+          SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          LATEST: ${{ steps.upstream.outputs.latest }}
+          OURS: ${{ steps.upstream.outputs.ours }}
+          TITLE: ${{ steps.existing.outputs.title }}
+        run: |
+          git push "https://x-access-token:${SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "upstream-sync/$LATEST"
+          cat > body.md <<EOF
+          Upstream released [$LATEST](https://github.com/louislam/uptime-kuma/releases/tag/$LATEST). We are on $OURS.
+
+          The merge went through with no conflicts. Before merging:
+
+          1. Read the [release notes](https://github.com/louislam/uptime-kuma/releases/tag/$LATEST) for breaking changes.
+          2. Let the checks finish.
+          3. Merge with **Create a merge commit** (not squash or rebase), so future upstream merges stay small.
+
+          Merging into main builds and publishes a new image. Then on the server, back up and pull it (see DEPLOY.md in HomiesHouse-Site-Revamp).
+          EOF
+          gh pr create --base main --head "upstream-sync/$LATEST" --title "$TITLE" --body-file body.md
+
+      - name: Open an issue (conflicts or no token)
+        if: steps.merge.outputs.clean == 'false' || (steps.merge.outputs.clean == 'true' && env.HAS_SYNC_TOKEN != 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.upstream.outputs.latest }}
+          OURS: ${{ steps.upstream.outputs.ours }}
+          TITLE: ${{ steps.existing.outputs.title }}
+          CLEAN: ${{ steps.merge.outputs.clean }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+        run: |
+          if [ "$CLEAN" = "true" ]; then
+            status="The merge is clean, but no PR was opened because the UPSTREAM_SYNC_TOKEN secret is not set."
+          else
+            status="The merge has conflicts in:"$'\n\n'"$(printf '%s\n' "$CONFLICTS" | sed 's/^/- `/; s/$/`/')"
+          fi
+          cat > body.md <<EOF
+          Upstream released [$LATEST](https://github.com/louislam/uptime-kuma/releases/tag/$LATEST). We are on $OURS.
+
+          $status
+
+          To merge by hand:
+
+          \`\`\`
+          git checkout main
+          git pull
+          git fetch upstream --tags
+          git checkout -b upstream-sync/$LATEST
+          git merge $LATEST
+          # fix conflicts, keep the parts marked "HomiesHouse fork"
+          npm ci && npm run build
+          npx cross-env TEST_BACKEND=1 node --test test/backend-test/test-uptime-calculator.js
+          git push -u origin upstream-sync/$LATEST
+          \`\`\`
+
+          Then open a PR into main and merge it with **Create a merge commit**. FORK.md lists every file we changed.
+          EOF
+          gh issue create --title "$TITLE" --body-file body.md

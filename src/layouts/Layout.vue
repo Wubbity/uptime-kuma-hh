@@ -13,13 +13,13 @@
         </div>
 
         <!-- Desktop header -->
-        <header v-if="!$root.isMobile" class="d-flex flex-wrap justify-content-center py-3 mb-3 border-bottom">
-            <router-link
-                to="/dashboard"
-                class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-dark text-decoration-none"
-            >
-                <object class="bi me-2 ms-4" width="40" height="40" data="/icon.svg" />
-                <span class="fs-4 title">{{ $t("Uptime Kuma") }}</span>
+        <!-- HomiesHouse fork: HomiesHouse wordmark on a dark header in both themes -->
+        <header
+            v-if="!$root.isMobile"
+            class="hh-header d-flex flex-wrap justify-content-center py-3 mb-3 border-bottom"
+        >
+            <router-link to="/dashboard" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-decoration-none">
+                <img class="hh-wordmark ms-4" src="/hh-logo-white.png" alt="HomiesHouse" />
             </router-link>
 
             <a
@@ -118,10 +118,9 @@
         </header>
 
         <!-- Mobile header -->
-        <header v-else class="d-flex flex-wrap justify-content-center pt-2 pb-2 mb-3">
-            <router-link to="/dashboard" class="d-flex align-items-center text-dark text-decoration-none">
-                <object class="bi" width="40" height="40" data="/icon.svg" />
-                <span class="fs-4 title ms-2">Uptime Kuma</span>
+        <header v-else class="hh-header d-flex flex-wrap justify-content-center pt-2 pb-2 mb-3">
+            <router-link to="/dashboard" class="d-flex align-items-center text-decoration-none">
+                <img class="hh-wordmark" src="/hh-logo-white.png" alt="HomiesHouse" />
             </router-link>
         </header>
 
@@ -306,6 +305,31 @@ main {
     font-weight: bold;
 }
 
+// HomiesHouse fork: the header matches homieshouse.net (near-black green, white wordmark)
+header.hh-header {
+    background-color: #0c110e;
+    border-bottom-color: #2a382f !important;
+
+    .hh-wordmark {
+        height: 40px;
+        width: auto;
+        display: block;
+    }
+
+    .nav-link {
+        color: #dbe5dc;
+    }
+
+    .nav-link:hover {
+        color: #fff;
+    }
+
+    .nav-link.active,
+    .nav-link.router-link-active {
+        color: #0c110e;
+    }
+}
+
 .nav {
     margin-right: 25px;
 }
@@ -402,6 +426,11 @@ main {
         span {
             color: #f0f6fc;
         }
+    }
+
+    header.hh-header {
+        background-color: #0c110e;
+        border-bottom-color: #2a382f !important;
     }
 
     .bottom-nav {

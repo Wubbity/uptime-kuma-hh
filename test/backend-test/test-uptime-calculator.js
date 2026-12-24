@@ -206,10 +206,11 @@ describe("Uptime Calculator", () => {
         assert.strictEqual(c2.get24Hour().avgPing, 166.66666666666666);
 
         // 1 MAINTENANCE
+        // HomiesHouse fork: maintenance-only ranges count as fully up (upstream: 0)
         c2 = new UptimeCalculator();
         await c2.update(MAINTENANCE);
         uptime = c2.get24Hour().uptime;
-        assert.strictEqual(uptime, 0);
+        assert.strictEqual(uptime, 1);
         assert.strictEqual(c2.get24Hour().avgPing, null);
 
         // 1 PENDING
@@ -307,10 +308,11 @@ describe("Uptime Calculator", () => {
         assert.strictEqual(uptime, 1);
 
         // 1 MAINTENANCE
+        // HomiesHouse fork: maintenance-only ranges count as fully up (upstream: 0)
         c2 = new UptimeCalculator();
         await c2.update(MAINTENANCE);
         uptime = c2.get7Day().uptime;
-        assert.strictEqual(uptime, 0);
+        assert.strictEqual(uptime, 1);
 
         // 1 PENDING
         c2 = new UptimeCalculator();

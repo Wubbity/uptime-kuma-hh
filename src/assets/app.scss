@@ -47,6 +47,20 @@ textarea.form-control {
     color: $maintenance !important;
 }
 
+// HomiesHouse fork: "Development" status (a maintenance entry of the development kind)
+:root {
+    --development: #{$development};
+}
+
+.bg-development {
+    color: white !important;
+    background-color: $development !important;
+}
+
+.text-development {
+    color: $development !important;
+}
+
 .incident a,
 .bg-maintenance a {
     color: inherit;

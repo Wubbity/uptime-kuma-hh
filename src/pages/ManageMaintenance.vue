@@ -10,6 +10,15 @@
                     <font-awesome-icon icon="plus" />
                     {{ $t("Schedule Maintenance") }}
                 </router-link>
+                <!-- HomiesHouse fork -->
+                <router-link
+                    to="/add-maintenance?kind=development"
+                    class="btn btn-development mb-3 ms-2"
+                    data-testid="add-development"
+                >
+                    <font-awesome-icon icon="plus" />
+                    {{ $t("maintenanceKindDevelopment") }}
+                </router-link>
             </div>
 
             <div class="shadow-box">
@@ -20,13 +29,26 @@
                     {{ $t("No Maintenance") }}
                 </span>
 
-                <div v-for="(item, index) in sortedMaintenanceList" :key="index" class="item" :class="item.status">
+                <div
+                    v-for="(item, index) in sortedMaintenanceList"
+                    :key="index"
+                    class="item"
+                    :class="[item.status, { development: item.kind === 'development' }]"
+                >
                     <div class="left-part">
                         <div class="circle"></div>
                         <div class="info">
                             <div class="title">{{ item.title }}</div>
                             <div class="status">
-                                {{ $t("maintenanceStatus-" + item.status) }}
+                                <span v-if="item.kind === 'development'" class="badge bg-development me-1">
+                                    {{ $t("statusDevelopment") }}
+                                </span>
+                                <template v-if="item.kind === 'development' && item.status === 'under-maintenance'">
+                                    {{ $t("underDevelopment") }}
+                                </template>
+                                <template v-else>
+                                    {{ $t("maintenanceStatus-" + item.status) }}
+                                </template>
                             </div>
 
                             <MaintenanceTime :maintenance="item" />
@@ -259,6 +281,19 @@ export default {
         }
     }
 
+    // HomiesHouse fork: an active Development entry is purple, not maintenance blue
+    &.under-maintenance.development {
+        background-color: rgba(168, 85, 247, 0.16);
+
+        &:hover {
+            background-color: rgba(168, 85, 247, 0.3) !important;
+        }
+
+        .circle {
+            background-color: $development;
+        }
+    }
+
     &.scheduled {
         .circle {
             background-color: $primary;
@@ -325,6 +360,17 @@ export default {
                 width: 100%;
             }
         }
+    }
+}
+
+.btn-development {
+    color: white;
+    background-color: $development;
+    border-color: $development;
+
+    &:hover {
+        color: white;
+        filter: brightness(1.1);
     }
 }
 

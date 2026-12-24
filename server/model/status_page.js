@@ -575,7 +575,12 @@ class StatusPage extends BeanModel {
 
             for (const maintenanceID of maintenanceIDList) {
                 let maintenance = UptimeKumaServer.getInstance().getMaintenance(maintenanceID);
-                if (maintenance && (await maintenance.isUnderMaintenance())) {
+                // HomiesHouse fork: development entries are standing labels, not a maintenance notice
+                if (
+                    maintenance &&
+                    maintenance.getKind() !== "development" &&
+                    (await maintenance.isUnderMaintenance())
+                ) {
                     publicMaintenanceList.push(await maintenance.toPublicJSON());
                 }
             }

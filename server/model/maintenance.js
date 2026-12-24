@@ -34,6 +34,7 @@ class Maintenance extends BeanModel {
             id: this.id,
             title: this.title,
             description: this.description,
+            kind: this.getKind(),
             strategy: this.strategy,
             intervalDay: this.interval_day,
             active: !!this.active,
@@ -150,6 +151,7 @@ class Maintenance extends BeanModel {
 
         bean.title = obj.title;
         bean.description = obj.description;
+        bean.kind = obj.kind === "development" ? "development" : "maintenance";
         bean.strategy = obj.strategy;
         bean.interval_day = obj.intervalDay;
         bean.timezone = obj.timezoneOption;
@@ -393,6 +395,15 @@ class Maintenance extends BeanModel {
      */
     async isUnderMaintenance() {
         return (await this.getStatus()) === "under-maintenance";
+    }
+
+    /**
+     * HomiesHouse fork: what this entry marks its monitors as.
+     * "development" = tracked but not public yet (shown purple), otherwise real maintenance.
+     * @returns {"maintenance"|"development"} Kind
+     */
+    getKind() {
+        return this.kind === "development" ? "development" : "maintenance";
     }
 
     /**

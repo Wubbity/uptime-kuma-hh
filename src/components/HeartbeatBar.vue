@@ -34,6 +34,7 @@
             :x="tooltipX"
             :y="tooltipY"
             :position="tooltipPosition"
+            :development="isDevelopmentMonitor"
         />
     </div>
 </template>
@@ -89,6 +90,11 @@ export default {
         };
     },
     computed: {
+        /** HomiesHouse fork: maintenance beats of a monitor under development are drawn purple */
+        isDevelopmentMonitor() {
+            return this.$root.isDevelopment(this.monitorId);
+        },
+
         /**
          * Normalized heartbeatBarDays as a number
          * @returns {number} Number of days for heartbeat bar
@@ -323,6 +329,12 @@ export default {
         hoveredBeatIndex() {
             this.drawCanvas();
         },
+
+        isDevelopmentMonitor() {
+            this.$nextTick(() => {
+                this.drawCanvas();
+            });
+        },
     },
     unmounted() {
         window.removeEventListener("resize", this.resize);
@@ -426,7 +438,8 @@ export default {
             return {
                 down: status === DOWN,
                 pending: status === PENDING,
-                maintenance: status === MAINTENANCE,
+                maintenance: status === MAINTENANCE && !this.isDevelopmentMonitor,
+                development: status === MAINTENANCE && this.isDevelopmentMonitor,
             };
         },
 
@@ -444,6 +457,9 @@ export default {
                 case PENDING:
                     return `Pending at ${this.$root.datetime(beat.time)}`;
                 case MAINTENANCE:
+                    if (this.isDevelopmentMonitor) {
+                        return `Development at ${this.$root.datetime(beat.time)}`;
+                    }
                     return `Maintenance at ${this.$root.datetime(beat.time)}`;
                 default:
                     return "No data";
@@ -564,6 +580,7 @@ export default {
                 down: rootStyles.getPropertyValue("--bs-danger") || "#dc3545",
                 pending: rootStyles.getPropertyValue("--bs-warning") || "#ffc107",
                 maintenance: rootStyles.getPropertyValue("--maintenance") || "#1d4ed8",
+                development: rootStyles.getPropertyValue("--development") || "#a855f7",
                 up: rootStyles.getPropertyValue("--bs-primary") || "#5cdd8b",
             };
 
@@ -648,6 +665,8 @@ export default {
                 return colors.down;
             } else if (status === PENDING) {
                 return colors.pending;
+            } else if (status === MAINTENANCE && this.isDevelopmentMonitor) {
+                return colors.development;
             } else if (status === MAINTENANCE) {
                 return colors.maintenance;
             } else {

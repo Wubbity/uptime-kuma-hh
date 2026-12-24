@@ -44,6 +44,8 @@ export default {
             monitorList: {},
             monitorTypeList: {},
             maintenanceList: {},
+            // HomiesHouse fork: monitor IDs under a development entry, filled by the public status page
+            developmentList: {},
             apiKeyList: {},
             heartbeatList: {},
             avgPingList: {},
@@ -76,6 +78,20 @@ export default {
     },
 
     methods: {
+        /**
+         * HomiesHouse fork: is this monitor covered by an active development entry?
+         * Logged in, the monitor list says so; on the public status page the
+         * heartbeat API sends developmentList instead.
+         * @param {number|string} monitorID Monitor ID
+         * @returns {boolean} Under development
+         */
+        isDevelopment(monitorID) {
+            if (this.developmentList[monitorID]) {
+                return true;
+            }
+            return this.monitorList[monitorID]?.maintenanceKind === "development";
+        },
+
         /**
          * Initialize connection to socket server
          * @param {boolean} bypass Should the check for if we
@@ -780,6 +796,11 @@ export default {
                         text: this.$t("Pending"),
                         color: "warning",
                     };
+                } else if (lastHeartBeat.status === MAINTENANCE && this.isDevelopment(monitorID)) {
+                    result[monitorID] = {
+                        text: this.$t("statusDevelopment"),
+                        color: "development",
+                    };
                 } else if (lastHeartBeat.status === MAINTENANCE) {
                     result[monitorID] = {
                         text: this.$t("statusMaintenance"),
@@ -799,6 +820,7 @@ export default {
                 up: 0,
                 down: 0,
                 maintenance: 0,
+                development: 0,
                 pending: 0,
                 unknown: 0,
                 pause: 0,
@@ -818,6 +840,8 @@ export default {
                         result.down++;
                     } else if (beat.status === PENDING) {
                         result.pending++;
+                    } else if (beat.status === MAINTENANCE && this.isDevelopment(monitorID)) {
+                        result.development++;
                     } else if (beat.status === MAINTENANCE) {
                         result.maintenance++;
                     } else {

@@ -73,6 +73,7 @@
                                                 <Status
                                                     v-if="showOnlyLastHeartbeat"
                                                     :status="statusOfLastHeartbeat(monitor.element.id)"
+                                                    :development="$root.isDevelopment(monitor.element.id)"
                                                 />
                                                 <Uptime v-else :monitor="monitor.element" type="24" :pill="true" />
                                                 <a

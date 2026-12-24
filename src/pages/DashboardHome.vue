@@ -26,6 +26,12 @@
                         </span>
                     </div>
                     <div class="col">
+                        <h3>{{ $t("statusDevelopment") }}</h3>
+                        <span class="num" :class="$root.stats.development > 0 ? 'text-development' : 'text-secondary'">
+                            {{ $root.stats.development }}
+                        </span>
+                    </div>
+                    <div class="col">
                         <h3>{{ $t("Unknown") }}</h3>
                         <span class="num text-secondary">{{ $root.stats.unknown }}</span>
                     </div>
@@ -76,7 +82,7 @@
                                     {{ $root.monitorList[beat.monitorID]?.name }}
                                 </router-link>
                             </td>
-                            <td><Status :status="beat.status" /></td>
+                            <td><Status :status="beat.status" :development="$root.isDevelopment(beat.monitorID)" /></td>
                             <td :class="{ 'border-0': !beat.msg }"><Datetime :value="beat.time" /></td>
                             <td class="border-0">{{ beat.msg }}</td>
                         </tr>

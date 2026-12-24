@@ -146,6 +146,7 @@ export const badgeConstants = {
     defaultDownColor: "#c2290a",
     defaultPendingColor: "#f8a306",
     defaultMaintenanceColor: "#1747f5",
+    defaultDevelopmentColor: "#a855f7",
     defaultPingColor: "blue", // as defined by badge-maker / shields.io
     defaultStyle: "flat",
     defaultPingValueSuffix: "ms",

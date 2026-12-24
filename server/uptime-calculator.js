@@ -579,6 +579,7 @@ class UptimeCalculator {
         };
 
         let totalPing = 0;
+        let totalMaintenance = 0;
         let endTimestamp;
 
         // Get the earliest timestamp of the required period based on the type
@@ -618,6 +619,7 @@ class UptimeCalculator {
                 total.up += data.up;
                 total.down += data.down;
                 totalPing += data.avgPing * data.up;
+                totalMaintenance += data.maintenance || 0;
             }
 
             // Set key to the previous time period
@@ -637,6 +639,14 @@ class UptimeCalculator {
         }
 
         let uptimeData = new UptimeDataResult();
+
+        // HomiesHouse fork: a range with only maintenance beats (real maintenance or a
+        // Development entry) counts as fully up, instead of 0% for having no up/down beats.
+        if (total.up === 0 && total.down === 0 && totalMaintenance > 0) {
+            uptimeData.uptime = 1;
+            uptimeData.avgPing = null;
+            return uptimeData;
+        }
 
         // If there is no data in the previous time ranges, use the last data?
         if (total.up === 0 && total.down === 0) {
@@ -678,7 +688,10 @@ class UptimeCalculator {
             avgPing = totalPing / total.up;
         }
 
-        if (total.up + total.down === 0) {
+        if (total.up + total.down === 0 && total.maintenance > 0) {
+            // HomiesHouse fork: the fallback data above is maintenance only
+            uptimeData.uptime = 1;
+        } else if (total.up + total.down === 0) {
             uptimeData.uptime = 0;
         } else {
             uptimeData.uptime = total.up / (total.up + total.down);

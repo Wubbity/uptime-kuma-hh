@@ -80,8 +80,9 @@ router.all("/api/push/:pushToken", async (request, response) => {
             bean.duration = dayjs(bean.time).diff(dayjs(previousHeartbeat.time), "second");
         }
 
-        if (await Monitor.isUnderMaintenance(monitor.id)) {
-            msg = "Monitor under maintenance";
+        const maintenanceKind = await Monitor.getMaintenanceKind(monitor.id);
+        if (maintenanceKind !== null) {
+            msg = maintenanceKind === "development" ? "Monitor under development" : "Monitor under maintenance";
             bean.status = MAINTENANCE;
         } else {
             determineStatus(statusFromParam, previousHeartbeat, monitor.maxretries, monitor.isUpsideDown(), bean);
@@ -153,10 +154,12 @@ router.get("/api/badge/:id/status", cache("5 minutes"), async (request, response
         downLabel = "Down",
         pendingLabel = "Pending",
         maintenanceLabel = "Maintenance",
+        developmentLabel = "Development",
         upColor = badgeConstants.defaultUpColor,
         downColor = badgeConstants.defaultDownColor,
         pendingColor = badgeConstants.defaultPendingColor,
         maintenanceColor = badgeConstants.defaultMaintenanceColor,
+        developmentColor = badgeConstants.defaultDevelopmentColor,
         style = badgeConstants.defaultStyle,
         value, // for demo purpose only
     } = request.query;
@@ -198,8 +201,14 @@ router.get("/api/badge/:id/status", cache("5 minutes"), async (request, response
                     badgeValues.message = pendingLabel;
                     break;
                 case MAINTENANCE:
-                    badgeValues.color = maintenanceColor;
-                    badgeValues.message = maintenanceLabel;
+                    // HomiesHouse fork: a development entry shows purple instead of maintenance blue
+                    if ((await Monitor.getMaintenanceKind(requestedMonitorId)) === "development") {
+                        badgeValues.color = developmentColor;
+                        badgeValues.message = developmentLabel;
+                    } else {
+                        badgeValues.color = maintenanceColor;
+                        badgeValues.message = maintenanceLabel;
+                    }
                     break;
                 default:
                     badgeValues.color = badgeConstants.naColor;
@@ -259,8 +268,11 @@ router.get("/api/badge/:id/uptime/:duration?", cache("5 minutes"), async (reques
             // limit the displayed uptime percentage to four (two, when displayed as percent) decimal digits
             const cleanUptime = (uptime * 100).toPrecision(4);
 
-            // use a given, custom color or calculate one based on the uptime value
-            badgeValues.color = color ?? percentageToColor(uptime);
+            // use a given, custom color or calculate one based on the uptime value.
+            // HomiesHouse fork: a monitor under development gets the development purple.
+            const isDevelopment = (await Monitor.getMaintenanceKind(requestedMonitorId)) === "development";
+            badgeValues.color =
+                color ?? (isDevelopment ? badgeConstants.defaultDevelopmentColor : percentageToColor(uptime));
             // use a given, custom labelColor or use the default badge label color (defined by badge-maker)
             badgeValues.labelColor = labelColor ?? "";
             // build a label string. If a custom label is given, override the default one (requestedDuration)
